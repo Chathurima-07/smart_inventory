@@ -54,3 +54,29 @@ application-secret.yml
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Python virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Python bytecode and cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Python generated, build, and test files
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local ML model artifacts / generated files
+*.pkl
+*.joblib

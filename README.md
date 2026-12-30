@@ -1,14 +1,63 @@
 # Smart Inventory & Procurement Management System
 
-An enterprise Java backend application built with Spring Boot to centralize inventory tracking, supplier management, purchase requests, manager approvals, goods receipts, stock movements, and low-stock reporting.
+An enterprise inventory and procurement platform designed to centralize stock tracking, supplier management, purchase requests, manager approvals, goods receipts, stock movements, and low-stock reporting—extended with an independent Python AI/ML microservice for future intelligent insights, demand forecasting, and restocking recommendations.
+
+## Problem Statement
+
+Manual or fragmented inventory tracking makes it difficult for teams to maintain accurate stock levels, coordinate supplier procurement, enforce approval workflows, and anticipate upcoming shortages. This system provides a single, role-secured source of truth for inventory and procurement operations, while separating future AI/ML analytics into a dedicated microservice so core business operations remain reliable, auditable, and strictly under backend control.
+
+## Overall Architecture
+
+```mermaid
+flowchart LR
+    UI["Frontend\n(Next.js + TypeScript)"]
+    API["Main Backend\n(Java Spring Boot)"]
+    DB[("PostgreSQL\n(Single Source of Truth)")]
+    AI["AI/ML Microservice\n(Python FastAPI)"]
+
+    UI <-->|"REST API"| API
+    API <-->|"Spring Data JPA / Flyway"| DB
+    API <-->|"Secured Backend Requests\n(Required Inventory Data Only)"| AI
+```
+
+### Architecture Principles
+
+- **Next.js** communicates with **Java Spring Boot** (not directly with PostgreSQL or the Python AI service).
+- **Java Spring Boot** communicates with the **Python FastAPI** service using secured backend-to-backend requests, sharing only the inventory data required for analysis.
+- **PostgreSQL** remains the single primary database; no second database is created for the Python service.
+- **AI-generated recommendations must never automatically approve purchases or modify inventory.** All approvals, orders, and stock updates are enforced by Java Spring Boot.
+
+## Component Responsibilities
+
+### Frontend (Planned)
+- Built with **Next.js** and **TypeScript**
+- Provides role-based user interfaces for inventory staff, purchase staff, managers, and administrators
+- Communicates solely with the Java Spring Boot backend
+
+### Main Backend (Java Spring Boot)
+- Primary system of record for business logic and workflows
+- Handles authentication, authorization, and role-based access control (Spring Security)
+- Manages products, suppliers, purchase requests, approvals, purchase orders, goods receipts, stock movements, and low-stock reporting
+- Owns PostgreSQL schema migrations (Flyway) and persistence (Spring Data JPA)
+- Coordinates secured calls to the Python AI/ML service
+
+### AI/ML Backend (Python FastAPI — Foundation Setup)
+- Runs as an independent microservice in `ai-service/`
+- Prepares the modular foundation for future AI/ML features:
+  - **AI Inventory Assistant:** Natural-language inventory queries, stock insights, low-stock explanations, and restocking suggestions (future LLM API integration)
+  - **Demand Forecasting:** Historical consumption analysis and demand predictions using Pandas, NumPy, and Scikit-learn
+  - **Smart Restocking Recommendations:** Restock alerts and suggested purchase quantities computed from real inventory data supplied by Spring Boot
+- Does **not** own a database, perform authentication for end users, approve purchases, or mutate inventory
 
 ## Tech Stack
 
-- **Backend:** Java 17+, Spring Boot 3.4.3, Spring Security, Spring Data JPA, Bean Validation
+- **Frontend (Planned):** Next.js, TypeScript
+- **Main Backend:** Java 17+, Spring Boot 3.4.3, Spring Security, Spring Data JPA, Bean Validation
+- **AI/ML Backend:** Python, FastAPI, Uvicorn, Pandas, NumPy, Scikit-learn, Pydantic, python-dotenv, Requests (LLM API integration planned later)
 - **Database:** PostgreSQL, Flyway
-- **API Documentation:** OpenAPI (Springdoc Swagger UI)
+- **API Documentation:** OpenAPI (Springdoc Swagger UI for Java; built-in Swagger UI / ReDoc for FastAPI)
 - **Testing:** JUnit 5, Spring Boot Test, MockMvc
-- **Build Tool:** Maven
+- **Build Tool:** Maven (Java), pip + venv (Python)
 - **Version Control:** Git & GitHub
 
 ## Project Structure
@@ -35,6 +84,21 @@ An enterprise Java backend application built with Spring Boot to centralize inve
 │       └── java/com/inventory/
 │           └── controller/
 │               └── HealthControllerTest.java
+├── ai-service/
+│   ├── app/
+│   │   ├── __init__.py
+│   │   ├── main.py
+│   │   ├── routes/
+│   │   │   └── __init__.py
+│   │   ├── services/
+│   │   │   └── __init__.py
+│   │   ├── models/
+│   │   │   └── __init__.py
+│   │   └── schemas/
+│   │       └── __init__.py
+│   ├── requirements.txt
+│   ├── .env.example
+│   └── README.md
 ├── .gitignore
 ├── README.md
 └── pom.xml
@@ -104,3 +168,59 @@ Once running, open:
 
 - Swagger UI: `http://localhost:8080/swagger-ui/index.html`
 - OpenAPI JSON: `http://localhost:8080/v3/api-docs`
+
+## Running the Python AI/ML Service
+
+See [ai-service/README.md](ai-service/README.md) for full details.
+
+### Create Virtual Environment & Install Dependencies (PowerShell)
+
+```powershell
+cd ai-service
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+### Start the FastAPI Service
+
+```powershell
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+### Verify AI Service Health Endpoint
+
+```powershell
+curl.exe http://127.0.0.1:8000/api/ai/health
+```
+
+Expected response:
+
+```json
+{
+  "status": "UP",
+  "message": "Smart Inventory AI Service is running"
+}
+```
+
+### AI Service API Documentation (Swagger UI)
+
+Once running, open:
+
+- Swagger UI: `http://127.0.0.1:8000/docs`
+- ReDoc: `http://127.0.0.1:8000/redoc`
+- OpenAPI JSON: `http://127.0.0.1:8000/openapi.json`
+
+## Running Both Backend Services Together
+
+1. **Terminal 1 — Java Spring Boot (`http://localhost:8080`):**
+   Set the PostgreSQL environment variables (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`) and run:
+   ```bash
+   mvn spring-boot:run
+   ```
+2. **Terminal 2 — Python FastAPI (`http://127.0.0.1:8000`):**
+   Activate the virtual environment inside `ai-service/` and run:
+   ```powershell
+   uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+   ```
