@@ -69,21 +69,35 @@ flowchart LR
 │   │   │   ├── SmartInventoryApplication.java
 │   │   │   ├── config/
 │   │   │   ├── controller/
-│   │   │   │   └── HealthController.java
+│   │   │   │   ├── HealthController.java
+│   │   │   │   └── ProductController.java
 │   │   │   ├── service/
+│   │   │   │   └── ProductService.java
 │   │   │   ├── repository/
+│   │   │   │   └── ProductRepository.java
 │   │   │   ├── entity/
+│   │   │   │   └── Product.java
 │   │   │   ├── dto/
+│   │   │   │   ├── ProductRequest.java
+│   │   │   │   └── ProductResponse.java
 │   │   │   ├── exception/
+│   │   │   │   ├── DuplicateSkuException.java
+│   │   │   │   ├── GlobalExceptionHandler.java
+│   │   │   │   ├── InvalidProductException.java
+│   │   │   │   └── ProductNotFoundException.java
 │   │   │   └── security/
 │   │   │       └── SecurityConfig.java
 │   │   └── resources/
 │   │       ├── application.properties
 │   │       └── db/migration/
+│   │           └── V1__create_products_table.sql
 │   └── test/
 │       └── java/com/inventory/
-│           └── controller/
-│               └── HealthControllerTest.java
+│           ├── controller/
+│           │   ├── HealthControllerTest.java
+│           │   └── ProductControllerTest.java
+│           └── service/
+│               └── ProductServiceTest.java
 ├── ai-service/
 │   ├── app/
 │   │   ├── __init__.py
@@ -168,6 +182,45 @@ Once running, open:
 
 - Swagger UI: `http://localhost:8080/swagger-ui/index.html`
 - OpenAPI JSON: `http://localhost:8080/v3/api-docs`
+
+## Product Management APIs
+
+Flyway migration `V1__create_products_table.sql` automatically creates the `products` table with unique SKU, non-negative price/quantity/minimum-stock constraints, and audit timestamps (`created_at`, `updated_at`).
+
+| Method | Endpoint | Description | Success Status |
+| --- | --- | --- | --- |
+| `POST` | `/api/products` | Create a new product | `201 Created` |
+| `GET` | `/api/products` | Get all products | `200 OK` |
+| `GET` | `/api/products/{id}` | Get a product by ID | `200 OK` |
+| `PUT` | `/api/products/{id}` | Update an existing product | `200 OK` |
+| `DELETE` | `/api/products/{id}` | Delete a product by ID | `204 No Content` |
+| `GET` | `/api/products/low-stock` | Get products with `quantity < minimum_stock_level` | `200 OK` |
+
+### Sample Request Payload (`POST` / `PUT`)
+
+```json
+{
+  "name": "Thermal Printer",
+  "description": "Desktop label printer",
+  "sku": "PRT-100",
+  "price": 149.99,
+  "quantity": 10,
+  "minimumStockLevel": 5
+}
+```
+
+### Error Handling
+
+Centralized via `GlobalExceptionHandler` (`@RestControllerAdvice`):
+
+- `404 Not Found` — Product ID does not exist (`ProductNotFoundException`)
+- `409 Conflict` — Duplicate SKU (`DuplicateSkuException` or database unique constraint violation)
+- `400 Bad Request` — Invalid product data (`InvalidProductException`), Bean Validation field errors, malformed JSON, or invalid path parameter types
+- `500 Internal Server Error` — Unexpected errors without leaking internal details
+
+### Security Note
+
+`SecurityConfig` keeps Spring Security enabled with `.anyRequest().authenticated()` and default CSRF protection. Until authentication is implemented, unauthenticated requests to `/api/products/**` return `403 Forbidden`. Automated tests use `@WithMockUser` and `.with(csrf())` in `MockMvc` without weakening the committed security configuration.
 
 ## Running the Python AI/ML Service
 
