@@ -1,0 +1,13 @@
+# Web framework & ASGI server
+fastapi>=0.115.0,<1.0.0
+uvicorn>=0.32.0,<1.0.0
+
+# Data analysis & machine learning
+pandas>=2.2.0,<3.0.0
+numpy>=1.26.0,<3.0.0
+scikit-learn>=1.5.0,<2.0.0
+
+# Data validation, environment configuration & HTTP client
+pydantic>=2.9.0,<3.0.0
+python-dotenv>=1.0.0,<2.0.0
+requests>=2.32.0,<3.0.0
