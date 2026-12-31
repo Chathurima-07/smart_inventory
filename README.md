@@ -70,34 +70,46 @@ flowchart LR
 │   │   │   ├── config/
 │   │   │   ├── controller/
 │   │   │   │   ├── HealthController.java
-│   │   │   │   └── ProductController.java
+│   │   │   │   ├── ProductController.java
+│   │   │   │   └── SupplierController.java
 │   │   │   ├── service/
-│   │   │   │   └── ProductService.java
+│   │   │   │   ├── ProductService.java
+│   │   │   │   └── SupplierService.java
 │   │   │   ├── repository/
-│   │   │   │   └── ProductRepository.java
+│   │   │   │   ├── ProductRepository.java
+│   │   │   │   └── SupplierRepository.java
 │   │   │   ├── entity/
-│   │   │   │   └── Product.java
+│   │   │   │   ├── Product.java
+│   │   │   │   └── Supplier.java
 │   │   │   ├── dto/
 │   │   │   │   ├── ProductRequest.java
-│   │   │   │   └── ProductResponse.java
+│   │   │   │   ├── ProductResponse.java
+│   │   │   │   ├── SupplierRequest.java
+│   │   │   │   └── SupplierResponse.java
 │   │   │   ├── exception/
 │   │   │   │   ├── DuplicateSkuException.java
+│   │   │   │   ├── DuplicateSupplierEmailException.java
 │   │   │   │   ├── GlobalExceptionHandler.java
 │   │   │   │   ├── InvalidProductException.java
-│   │   │   │   └── ProductNotFoundException.java
+│   │   │   │   ├── InvalidSupplierException.java
+│   │   │   │   ├── ProductNotFoundException.java
+│   │   │   │   └── SupplierNotFoundException.java
 │   │   │   └── security/
 │   │   │       └── SecurityConfig.java
 │   │   └── resources/
 │   │       ├── application.properties
 │   │       └── db/migration/
-│   │           └── V1__create_products_table.sql
+│   │           ├── V1__create_products_table.sql
+│   │           └── V2__create_suppliers_table.sql
 │   └── test/
 │       └── java/com/inventory/
 │           ├── controller/
 │           │   ├── HealthControllerTest.java
-│           │   └── ProductControllerTest.java
+│           │   ├── ProductControllerTest.java
+│           │   └── SupplierControllerTest.java
 │           └── service/
-│               └── ProductServiceTest.java
+│               ├── ProductServiceTest.java
+│               └── SupplierServiceTest.java
 ├── ai-service/
 │   ├── app/
 │   │   ├── __init__.py
@@ -221,6 +233,83 @@ Centralized via `GlobalExceptionHandler` (`@RestControllerAdvice`):
 ### Security Note
 
 `SecurityConfig` keeps Spring Security enabled with `.anyRequest().authenticated()` and default CSRF protection. Until authentication is implemented, unauthenticated requests to `/api/products/**` return `403 Forbidden`. Automated tests use `@WithMockUser` and `.with(csrf())` in `MockMvc` without weakening the committed security configuration.
+
+## Supplier Management APIs
+
+Flyway migration `V2__create_suppliers_table.sql` automatically creates the `suppliers` table with a non-blank name check, optional email format validation, a partial unique case-insensitive index (`uk_suppliers_email_lower`) allowing multiple `NULL` emails while preventing duplicate non-blank email addresses, and audit timestamps (`created_at`, `updated_at`).
+
+| Method | Endpoint | Description | Success Status |
+| --- | --- | --- | --- |
+| `POST` | `/api/suppliers` | Create a new supplier (`Location` header included) | `201 Created` |
+| `GET` | `/api/suppliers` | Get all suppliers | `200 OK` |
+| `GET` | `/api/suppliers/{id}` | Get a supplier by ID | `200 OK` |
+| `PUT` | `/api/suppliers/{id}` | Update an existing supplier | `200 OK` |
+| `DELETE` | `/api/suppliers/{id}` | Delete a supplier by ID | `204 No Content` |
+
+### Sample Request Payload (`POST` / `PUT`)
+
+```json
+{
+  "name": "Acme Industrial Supply",
+  "contactPerson": "Jane Doe",
+  "email": "sales@acme.com",
+  "phone": "+1 555-0100",
+  "address": "100 Supply Road, Austin, TX"
+}
+```
+
+### Validation Rules
+
+- `name`: Required, non-blank, max 150 characters (trimmed before persistence)
+- `contactPerson`: Optional, max 150 characters (blank values stored as `null`)
+- `email`: Optional, max 255 characters, valid email format with domain extension (trimmed, lowercased, blank values stored as `null`, unique across non-blank emails case-insensitively)
+- `phone`: Optional, max 20 characters (blank values stored as `null`)
+- `address`: Optional, max 2000 characters (blank values stored as `null`)
+
+### Error Response Examples
+
+Centralized via `GlobalExceptionHandler` (`@RestControllerAdvice`):
+
+- `404 Not Found` (`SupplierNotFoundException`):
+  ```json
+  {
+    "timestamp": "2026-12-31T08:00:00Z",
+    "status": 404,
+    "error": "Not Found",
+    "message": "Supplier not found with id: 99",
+    "path": "/api/suppliers/99",
+    "validationErrors": null
+  }
+  ```
+- `409 Conflict` (`DuplicateSupplierEmailException` or unique index violation):
+  ```json
+  {
+    "timestamp": "2026-12-31T08:00:00Z",
+    "status": 409,
+    "error": "Conflict",
+    "message": "Supplier with email already exists: sales@acme.com",
+    "path": "/api/suppliers",
+    "validationErrors": null
+  }
+  ```
+- `400 Bad Request` (Bean Validation / `InvalidSupplierException`):
+  ```json
+  {
+    "timestamp": "2026-12-31T08:00:00Z",
+    "status": 400,
+    "error": "Bad Request",
+    "message": "Validation failed for one or more fields",
+    "path": "/api/suppliers",
+    "validationErrors": {
+      "name": "Supplier name is required",
+      "email": "Email format is invalid"
+    }
+  }
+  ```
+
+### Security Note (Suppliers)
+
+As with Product Management, `/api/suppliers/**` remains protected by `SecurityConfig` (`.anyRequest().authenticated()` and default CSRF protection). Unauthenticated requests return `403 Forbidden`. Automated tests use `@WithMockUser` and `.with(csrf())` without weakening security.
 
 ## Running the Python AI/ML Service
 

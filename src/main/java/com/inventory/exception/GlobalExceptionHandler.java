@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -37,6 +38,30 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidProductException.class)
     public ResponseEntity<ErrorResponse> handleInvalidProduct(
             InvalidProductException ex,
+            HttpServletRequest request
+    ) {
+        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI(), null);
+    }
+
+    @ExceptionHandler(SupplierNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleSupplierNotFound(
+            SupplierNotFoundException ex,
+            HttpServletRequest request
+    ) {
+        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI(), null);
+    }
+
+    @ExceptionHandler(DuplicateSupplierEmailException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateSupplierEmail(
+            DuplicateSupplierEmailException ex,
+            HttpServletRequest request
+    ) {
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI(), null);
+    }
+
+    @ExceptionHandler(InvalidSupplierException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidSupplier(
+            InvalidSupplierException ex,
             HttpServletRequest request
     ) {
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI(), null);
@@ -81,9 +106,26 @@ public class GlobalExceptionHandler {
             DataIntegrityViolationException ex,
             HttpServletRequest request
     ) {
-        String rootMessage = ex.getMostSpecificCause() != null ? ex.getMostSpecificCause().getMessage() : "";
-        if (rootMessage.toLowerCase().contains("uk_products_sku")
-                || rootMessage.toLowerCase().contains("sku")) {
+        String rootMessage = ex.getMostSpecificCause() != null
+                ? ex.getMostSpecificCause().getMessage().toLowerCase(Locale.ROOT)
+                : "";
+        if (rootMessage.contains("uk_suppliers_email_lower")) {
+            return buildResponse(
+                    HttpStatus.CONFLICT,
+                    "Supplier with the provided email already exists",
+                    request.getRequestURI(),
+                    null
+            );
+        }
+        if (rootMessage.contains("chk_suppliers_email_format")) {
+            return buildResponse(
+                    HttpStatus.BAD_REQUEST,
+                    "Email format is invalid",
+                    request.getRequestURI(),
+                    null
+            );
+        }
+        if (rootMessage.contains("uk_products_sku") || rootMessage.contains("sku")) {
             return buildResponse(
                     HttpStatus.CONFLICT,
                     "Product with the provided SKU already exists",
